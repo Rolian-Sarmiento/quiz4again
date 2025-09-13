@@ -4,6 +4,7 @@ from django.http import Http404
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.urls import reverse_lazy
+from django.contrib import messages
 from .models import Post
 from .forms import PostForm
 # Create your views here.
@@ -15,12 +16,15 @@ class PostListView(ListView):
         if not request.user.is_authenticated:
             return redirect('auth:signin')
         return super().dispatch(request, *args, **kwargs)
-    
-    
-    
+
 class PostDetailSlugView(DetailView):
     queryset = Post.objects.all()
     template_name = 'posts/post_detail.html'
+
+    def form_valid(self, form):
+        form.instance.user = self.request.user
+        messages.success(self.request, "Post is posted yooooo!")
+        return super().form_valid(form)
     
 class PostDeleteView(DeleteView):
     model = Post
@@ -32,10 +36,16 @@ class PostDeleteView(DeleteView):
         if obj.user != self.request.user:
             raise PermissionDenied("You don't have permission to delete this post.")
         return obj
-    
-class PostUpdateView(LoginRequiredMixin, UpdateView):
 
-    
+    def get_success_url(self):
+        messages.success(self.request, "Post updated successfully!")
+        return reverse_lazy('posts:post-detail', kwargs={'slug': self.object.slug})
+
+class PostUpdateView(LoginRequiredMixin, UpdateView):
+    model = Post
+    form_class = PostForm
+    template_name = 'posts/post_update.html'
+
     def get_object(self, queryset=None):
         obj = super().get_object(queryset)
         if obj.user != self.request.user:
@@ -53,3 +63,18 @@ class PostCreateView(CreateView):
     def form_valid(self, form):
         form.instance.user = self.request.user
         return super().form_valid(form)
+
+class PostDeleteView(LoginRequiredMixin, DeleteView):
+    model = Post
+    template_name = 'posts/post_confirm_delete.html'
+    success_url = reverse_lazy('posts:post-list')
+
+    def get_object(self, queryset=None):
+        obj = super().get_object(queryset)
+        if obj.user != self.request.user:
+            raise PermissionDenied("You don't have permission to delete this post.")
+        return obj
+
+    def delete(self, request, *args, **kwargs):
+        messages.success(request, "Post deleted successfully!")
+        return super().delete(request, *args, **kwargs)

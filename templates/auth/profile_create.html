@@ -1,38 +1,61 @@
 {% extends 'base.html' %}
 
-{% block title %} {% endblock %}
+{% block title %}
+<title>Create Profile</title>
+{% endblock %}
 
 {% block content %}
 <div class="container mt-5">
     <div class="row justify-content-center">
         <div class="col-md-6">
-            <div class="card">
-                <div class="card-header text-center">
+            <div class="card shadow-sm">
+                <div class="card-header text-center bg-white">
                     <h3>Create Profile</h3>
                 </div>
                 <div class="card-body">
                     <form method="post" enctype="multipart/form-data" action="{% url 'auth:profile_create' %}">
                         {% csrf_token %}
+
+                        {% if form.errors %}
+                            <div class="alert alert-danger">
+                                <ul class="mb-0">
+                                    {% for field in form %}
+                                        {% for error in field.errors %}
+                                            <li>{{ error }}</li>
+                                        {% endfor %}
+                                    {% endfor %}
+                                    {% for error in form.non_field_errors %}
+                                        <li>{{ error }}</li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        {% endif %}
+
                         <div class="mb-3">
                             <label for="first_name" class="form-label">First Name</label>
-                            <input type="text" class="form-control" id="first_name" name="first_name" required>
+                            <input type="text" class="form-control" id="first_name" name="first_name" value="{{ request.POST.first_name }}" required>
                         </div>
+
                         <div class="mb-3">
                             <label for="last_name" class="form-label">Last Name</label>
-                            <input type="text" class="form-control" id="last_name" name="last_name" required>
+                            <input type="text" class="form-control" id="last_name" name="last_name" value="{{ request.POST.last_name }}" required>
                         </div>
+
                         <div class="mb-3">
                             <label for="bio" class="form-label">Bio (optional)</label>
-                            <textarea class="form-control" id="bio" name="bio" rows="3"></textarea>
+                            {{ form.bio }}
                         </div>
+
                         <div class="mb-3">
                             <label for="profile_picture" class="form-label">Profile Picture</label>
-                            <input type="file" class="form-control" id="profile_picture" name="profile_picture">
+                            {{ form.profile_picture }}
                         </div>
+
                         <button type="submit" class="btn btn-primary w-100">Create Profile</button>
                     </form>
                 </div>
             </div>
         </div>
     </div>
+</div>
 {% endblock %}

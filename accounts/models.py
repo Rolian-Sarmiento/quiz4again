@@ -3,13 +3,16 @@ from django.contrib.auth.base_user import BaseUserManager
 from django.contrib.auth.models import AbstractUser
 import os
 import random
+
 def get_filename_ext(filepath):
     base_name = os.path.basename(filepath)
     name, ext = os.path.splitext(base_name)
     return name, ext
 
 def upload_image_path(instance, filename):
-    pass
+    name, ext = get_filename_ext(filename)
+    random_filename = f"{random.randint(100000, 999999)}{ext}"
+    return os.path.join("profiles", random_filename)
 
 class UserManager(BaseUserManager):
     def create_user(self, email, username, password=None, is_active=True, is_staff=False, is_admin=False):
@@ -78,9 +81,6 @@ class CustomUser(AbstractUser):
     @property
     def is_admin(self):
         return self.admin
-    
-
-
 
 class Profile(models.Model):
     first_name = models.CharField(max_length=30)

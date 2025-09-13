@@ -1,10 +1,11 @@
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login, logout
 from django.contrib import messages
 from django.core.validators import validate_email
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from .models import Profile, CustomUser
+from .forms import ProfileForm
 from jobs.models import Job, JobApplicant
 
 # Create your views here.
@@ -20,28 +21,24 @@ def signup_view(request):
         password = request.POST.get('password', '')
         confirm_password = request.POST.get('confirm_password', '')
 
-        # Validate required fields
         if not all([email, username, password, confirm_password]):
             messages.error(request, 'All fields are required.')
             return render(request, 'auth/signup.html', {'email': email, 'username': username})
 
-        # Validate email format
         try:
             validate_email(email)
         except ValidationError:
             messages.error(request, 'Please enter a valid email address.')
             return render(request, 'auth/signup.html', {'email': email, 'username': username})
 
-        # Username validation
         if len(username) < 3:
             messages.error(request, 'Username must be at least 3 characters long.')
             return render(request, 'auth/signup.html', {'email': email, 'username': username})
-        
+
         if not username.isalnum():
             messages.error(request, 'Username can only contain letters and numbers.')
             return render(request, 'auth/signup.html', {'email': email, 'username': username})
 
-        # Password validation
         if len(password) < 8:
             messages.error(request, 'Password must be at least 8 characters long.')
             return render(request, 'auth/signup.html', {'email': email, 'username': username})
@@ -50,7 +47,6 @@ def signup_view(request):
             messages.error(request, 'Passwords do not match.')
             return render(request, 'auth/signup.html', {'email': email, 'username': username})
 
-        # Check existing users
         try:
             if CustomUser.objects.filter(email__iexact=email).exists():
                 messages.error(request, 'This email is already registered.')
@@ -60,20 +56,21 @@ def signup_view(request):
                 messages.error(request, 'This username is already taken.')
                 return render(request, 'auth/signup.html', {'email': email})
 
-            # Create user
             user = CustomUser.objects.create_user(
                 email=email.lower(),
                 username=username,
                 password=password
             )
-            
+
             messages.success(request, 'Account created successfully! Please sign in.')
             return redirect('auth:signin')
 
         except IntegrityError:
             messages.error(request, 'An error occurred while creating your account. Please try again.')
             return render(request, 'auth/signup.html', {'email': email, 'username': username})
+
     return render(request, 'auth/signup.html')
+
 def signin_view(request):
     if request.method == 'POST':
         email = request.POST.get('email')
@@ -81,16 +78,41 @@ def signin_view(request):
         user = authenticate(request, email=email, password=password)
         if user is not None:
             login(request, user)
-            if not Profile.objects.filter(user=user).exists():
-                print('User does not have a profile.')
-            print('User has a profile.')
+            messages.success(request, 'You have successfully logged in.')
+            return redirect("/jobs")
         else:
             messages.error(request, 'Invalid email or password')
     return render(request, 'auth/signin.html')
 
+
+from django.shortcuts import render, redirect
+from .forms import ProfileForm
+from .models import Profile
+from django.contrib import messages
+
 def profile_create_view(request):
-    pass
-def profile_view(request):
+    if Profile.objects.filter(user=request.user).exists():
+        messages.info(request, "Profile already exists.")
+        return redirect('auth:profile_view')
+
+    if request.method == 'POST':
+        form = ProfileForm(request.POST, request.FILES)
+        if form.is_valid():
+            profile = form.save(commit=False)
+            profile.user = request.user
+            request.user.first_name = form.cleaned_data.get('first_name', '')
+            request.user.last_name = form.cleaned_data.get('last_name', '')
+            request.user.save()
+            profile.save()
+            messages.success(request, "Profile created successfully!")
+            return redirect('auth:profile_view')
+        else:
+            messages.error(request, "Please correct the errors below.")
+    else:
+        form = ProfileForm()
+
+    return render(request, 'auth/profile_create.html', {'form': form})
+def profile_view(request, username=None):
     if not request.user.is_authenticated:
         messages.error(request, 'Please sign in first.')
         return redirect('auth:signin')
@@ -119,4 +141,5 @@ def profile_view(request):
 
 def logout_view(request):
     logout(request)
+    messages.success(request, "You have been signed out successfully.")
     return redirect('auth:signin')
